@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use App\Actions\Teams\CreateTeam;
 use App\Actions\Website\CreateWebsite;
 use App\Models\User;
-use FilamentCraft\Blueprints\StarterFamily;
+use App\Website\WebsiteLook;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -20,11 +20,11 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $createWebsite->handle($user->currentTeam, StarterFamily::Modern);
+        $createWebsite->handle($user->currentTeam, WebsiteLook::Studio);
 
-        $studio = $createTeam->handle($user, 'Northwind Studio');
+        $workshop = $createTeam->handle($user, 'Ironwood Workshop');
 
-        $createWebsite->handle($studio, StarterFamily::Editorial);
+        $createWebsite->handle($workshop, WebsiteLook::Workshop);
 
         $user->switchTeam($user->personalTeam());
     }

@@ -247,7 +247,7 @@ return [
     */
 
     'ai' => [
-        'enabled' => env('FILAMENTCRAFT_AI_ENABLED', true),
+        'enabled' => env('FILAMENTCRAFT_AI_ENABLED', false),
         'provider' => env('FILAMENTCRAFT_AI_PROVIDER', 'gemini'),
         'models' => [
             'fast' => env('FILAMENTCRAFT_AI_MODEL_FAST', 'gemini-3.5-flash-lite'),
@@ -327,7 +327,7 @@ return [
     */
 
     'cache' => [
-        'enabled' => true,
+        'enabled' => env('FILAMENTCRAFT_CACHE_ENABLED', false),
         'store' => null,
         'ttl' => 3600,
         'tag_prefix' => 'fc',

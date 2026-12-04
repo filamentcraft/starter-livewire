@@ -6,12 +6,13 @@ use App\Actions\Website\CreateWebsite;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use FilamentCraft\Blueprints\StarterFamily;
+use App\Website\WebsiteLook;
 use FilamentCraft\Editor\EditorPanelProvider;
 use FilamentCraft\Editor\EditorUrl;
 use FilamentCraft\Editor\Pages\EditorPage;
 use FilamentCraft\Enums\SiteStatus;
 use FilamentCraft\Models\Submission;
+use FilamentCraft\Seo\SiteSeoSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -30,28 +31,29 @@ class WebsiteTest extends TestCase
             ->assertSee(__('Create your website'));
     }
 
-    public function test_owners_see_the_style_families_before_a_website_exists(): void
+    public function test_owners_see_the_looks_before_a_website_exists(): void
     {
         $this->actingAs(User::factory()->create());
 
         $component = Livewire::test('pages::website.show')
-            ->assertSee(__('Create website'));
+            ->assertSee(__('Create website'))
+            ->assertSet('look', WebsiteLook::default()->value);
 
         $this->assertNull($component->instance()->website);
 
-        foreach (StarterFamily::cases() as $family) {
-            $component->assertSee($family->getLabel());
+        foreach (WebsiteLook::cases() as $look) {
+            $component->assertSee($look->label())->assertSee("images/themes/{$look->value}/home.webp");
         }
     }
 
-    public function test_owners_can_create_the_team_website_from_a_style_family(): void
+    public function test_owners_can_create_the_team_website_from_a_look(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user);
 
         Livewire::test('pages::website.show')
-            ->set('family', StarterFamily::Editorial->value)
+            ->set('look', WebsiteLook::Workshop->value)
             ->call('createWebsite')
             ->assertHasNoErrors()
             ->assertSee(__('Take offline'))
@@ -62,6 +64,8 @@ class WebsiteTest extends TestCase
         $this->assertNotNull($site);
         $this->assertSame(SiteStatus::Live, $site->status);
         $this->assertNotNull($site->homepage_template_id);
+        $this->assertSame(['Home', 'Services', 'About', 'Contact'], $site->templates()->orderBy('id')->pluck('name')->all());
+        $this->assertSame(WebsiteLook::Workshop->value, $site->settings_json['color_scheme']);
     }
 
     public function test_creating_a_website_twice_keeps_the_first_one(): void
@@ -71,20 +75,85 @@ class WebsiteTest extends TestCase
         $this->actingAs($team->owner());
 
         Livewire::test('pages::website.show')
-            ->set('family', StarterFamily::Bold->value)
+            ->set('look', WebsiteLook::Local->value)
             ->call('createWebsite');
 
         $this->assertSame(1, $team->sites()->count());
     }
 
-    public function test_the_style_family_must_be_a_known_one(): void
+    public function test_the_look_must_be_a_known_one(): void
     {
         $this->actingAs(User::factory()->create());
 
         Livewire::test('pages::website.show')
-            ->set('family', 'neon')
+            ->set('look', 'neon')
             ->call('createWebsite')
-            ->assertHasErrors(['family']);
+            ->assertHasErrors(['look']);
+    }
+
+    public function test_owners_can_switch_the_look_and_undo_it(): void
+    {
+        $team = $this->teamWithWebsite();
+        $pages = $team->website()->templates()->pluck('name')->all();
+
+        $this->actingAs($team->owner());
+
+        $component = Livewire::test('pages::website.show')
+            ->call('changeLook', WebsiteLook::Practice->value)
+            ->assertSee(__('Undo switch to :look', ['look' => WebsiteLook::Practice->label()]));
+
+        $this->assertSame(WebsiteLook::Practice->value, $team->website()->settings_json['color_scheme']);
+        $this->assertSame($pages, $team->website()->templates()->pluck('name')->all());
+        $this->assertSame(WebsiteLook::Practice->value, $component->instance()->website['look']);
+
+        $component->call('undoLook');
+
+        $this->assertSame(WebsiteLook::Studio->value, $team->website()->settings_json['color_scheme']);
+        $this->assertSame(WebsiteLook::Studio->value, $component->instance()->website['look']);
+        $this->assertFalse($component->instance()->website['canUndoLook']);
+    }
+
+    public function test_an_unknown_look_is_refused(): void
+    {
+        $team = $this->teamWithWebsite();
+
+        $this->actingAs($team->owner());
+
+        Livewire::test('pages::website.show')
+            ->call('changeLook', 'neon')
+            ->assertStatus(422);
+    }
+
+    public function test_the_website_page_flags_saved_changes_that_are_not_published_yet(): void
+    {
+        $team = $this->teamWithWebsite();
+        $home = $team->website()->homepageTemplate;
+        $revision = $home->headRevision->replicate();
+        $revision->save();
+        $home->update(['head_revision_id' => $revision->getKey()]);
+
+        $this->actingAs($team->owner());
+
+        Livewire::test('pages::website.show')
+            ->assertSee(__('Unpublished changes'))
+            ->assertSee(__('Open the page in the editor and click Publish.'));
+    }
+
+    public function test_a_new_website_starts_with_a_share_image_and_a_description(): void
+    {
+        $team = $this->teamWithWebsite();
+        $seo = SiteSeoSettings::values($team->website());
+
+        $this->assertSame(__('website-looks.studio.tagline'), $seo['description']);
+        $this->assertSame('/images/themes/studio/hero.webp', $seo['og_image']);
+    }
+
+    public function test_the_root_sitemap_and_robots_txt_list_every_live_website(): void
+    {
+        $team = $this->teamWithWebsite();
+
+        $this->get('/sitemap.xml')->assertOk()->assertSee(route('website.public', ['tenantSlug' => $team->slug]), escape: false);
+        $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: '.route('sitemap'));
     }
 
     public function test_owners_can_take_the_website_offline_and_back_online(): void
@@ -271,7 +340,7 @@ class WebsiteTest extends TestCase
     {
         $team = User::factory()->create()->currentTeam;
 
-        app(CreateWebsite::class)->handle($team, StarterFamily::Modern);
+        app(CreateWebsite::class)->handle($team, WebsiteLook::Studio);
 
         return $team;
     }
