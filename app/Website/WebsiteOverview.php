@@ -6,6 +6,7 @@ namespace App\Website;
 
 use App\Models\Team;
 use FilamentCraft\Editor\EditorUrl;
+use FilamentCraft\Enums\EditorPanel;
 use FilamentCraft\Enums\RegionName;
 use FilamentCraft\Enums\SiteStatus;
 use FilamentCraft\Enums\TemplateStatus;
@@ -37,6 +38,10 @@ final readonly class WebsiteOverview
             'isLive' => $isLive,
             'url' => route('website.public', ['tenantSlug' => $team->slug]),
             'editUrl' => EditorUrl::to($site),
+            'themesUrl' => EditorUrl::to($site, open: EditorPanel::Themes),
+            'lookPreviewUrls' => collect(WebsiteLook::cases())
+                ->mapWithKeys(fn (WebsiteLook $look): array => [$look->value => EditorUrl::to($site, preset: (new WebsiteLookPreset($look))->slug())])
+                ->all(),
             'unreadSubmissions' => Submission::query()->forSite($site)->unread()->count(),
             'latestSubmissions' => Submission::query()
                 ->forSite($site)

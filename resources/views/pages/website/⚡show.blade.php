@@ -303,13 +303,20 @@ new #[Title('Website')] class extends Component {
             <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <flux:heading>{{ __('Look') }}</flux:heading>
-                    <flux:subheading>{{ __('Colors, fonts and button shapes. Switching keeps your pages and words. For a look with its own pages, use Themes in the editor.') }}</flux:subheading>
+                    <flux:subheading>{{ __('Colors, fonts and button shapes. Switching keeps your pages and words.') }}</flux:subheading>
                 </div>
-                @if ($this->website['canUndoLook'])
-                    <flux:button size="sm" icon="arrow-uturn-left" wire:click="undoLook" data-test="website-look-undo">
-                        {{ $this->website['undoLookLabel'] ? __('Undo switch to :look', ['look' => $this->website['undoLookLabel']]) : __('Undo last change') }}
-                    </flux:button>
-                @endif
+                <div class="flex flex-wrap gap-2">
+                    @if ($this->website['canUndoLook'])
+                        <flux:button size="sm" icon="arrow-uturn-left" wire:click="undoLook" data-test="website-look-undo">
+                            {{ $this->website['undoLookLabel'] ? __('Undo switch to :look', ['look' => $this->website['undoLookLabel']]) : __('Undo last change') }}
+                        </flux:button>
+                    @endif
+                    @if ($this->website['themesUrl'])
+                        <flux:button variant="ghost" size="sm" icon="swatch" :href="$this->website['themesUrl']" data-test="website-look-themes">
+                            {{ __('Browse themes in the editor') }}
+                        </flux:button>
+                    @endif
+                </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -332,14 +339,28 @@ new #[Title('Website')] class extends Component {
                         </div>
                         <flux:text>{{ $option['description'] }}</flux:text>
                         @include('partials.website-look-meta', ['option' => $option])
-                        @unless ($current)
-                            <flux:button size="sm" class="mt-auto w-full" wire:click="changeLook(@js($option['value']))" data-test="website-look-apply">
-                                {{ __('Use this look') }}
-                            </flux:button>
-                        @endunless
+                        <div class="mt-auto flex flex-col gap-1">
+                            @unless ($current)
+                                <flux:button size="sm" class="w-full" wire:click="changeLook(@js($option['value']))" data-test="website-look-apply">
+                                    {{ __('Use this look') }}
+                                </flux:button>
+                            @endunless
+                            @if ($this->website['lookPreviewUrls'][$option['value']] ?? null)
+                                <flux:button variant="ghost" size="sm" icon="eye" class="w-full" :href="$this->website['lookPreviewUrls'][$option['value']]" :aria-label="__('Preview with its pages: :look', ['look' => $option['label']])" data-test="website-look-preview">
+                                    {{ __('Preview with its pages') }}
+                                </flux:button>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
+
+            <flux:text>
+                <strong class="font-medium text-zinc-800 dark:text-white">{{ __('Use this look') }}</strong>
+                {{ __('restyles the pages you have and keeps every word.') }}
+                <strong class="font-medium text-zinc-800 dark:text-white">{{ __('Preview with its pages') }}</strong>
+                {{ __('opens the editor on the full theme, sample pages included, and changes nothing until you apply it there.') }}
+            </flux:text>
 
             @if ($this->website['look'] === null)
                 <flux:text>{{ __('Your website has its own customized look. Picking one here replaces those colors and fonts, and you can undo it.') }}</flux:text>

@@ -113,6 +113,32 @@ class WebsiteTest extends TestCase
         $this->assertFalse($component->instance()->website['canUndoLook']);
     }
 
+    public function test_the_look_picker_links_to_the_editor_themes_and_to_a_full_preview_of_each_look(): void
+    {
+        $team = $this->teamWithWebsite();
+
+        $this->actingAs($team->owner());
+
+        $component = Livewire::test('pages::website.show')
+            ->assertSee(__('Browse themes in the editor'))
+            ->assertSee(__('Preview with its pages'));
+
+        $website = $component->instance()->website;
+
+        $this->assertStringStartsWith($this->editorUrl($team), $website['themesUrl']);
+        $this->assertStringEndsWith('?panel=themes', $website['themesUrl']);
+        $component->assertSee($website['themesUrl']);
+        $this->assertSame(array_column(WebsiteLook::cases(), 'value'), array_keys($website['lookPreviewUrls']));
+
+        foreach (WebsiteLook::cases() as $look) {
+            $url = $website['lookPreviewUrls'][$look->value];
+
+            $this->assertStringContainsString('panel=themes', $url);
+            $this->assertStringEndsWith("preset={$look->value}", $url);
+            $component->assertSee($url);
+        }
+    }
+
     public function test_an_unknown_look_is_refused(): void
     {
         $team = $this->teamWithWebsite();
